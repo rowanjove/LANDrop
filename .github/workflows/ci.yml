@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  web-and-go:
+    name: Web Build, Go Test & Cross-Compile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build Embedded Web Frontend
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+
+      - name: Go Vet & Test
+        run: |
+          go vet ./...
+          go test -v ./...
+
+      - name: Cross-Compile Smoke Test
+        run: |
+          GOOS=linux GOARCH=amd64 go build -ldflags "-s -w" -o /tmp/landrop-linux-amd64 .
+          GOOS=windows GOARCH=amd64 go build -ldflags "-s -w" -o /tmp/landrop-windows-amd64.exe .
+          GOOS=darwin GOARCH=arm64 go build -ldflags "-s -w" -o /tmp/landrop-darwin-arm64 .
